@@ -1,0 +1,812 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isUsernameAccount() {
+      return isSignedIn() &&
+        request.auth.token.email != null &&
+        request.auth.token.email.matches('^[a-z0-9._]{3,24}@users\\.vayonex\\.app$');
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.phone_number != null ||
+        isUsernameAccount()
+      );
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidGuestId(id) {
+      return id is string && id.size() >= 10 && id.size() <= 64 && id.matches('^guest_[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return (isEmailVerified() && (
+        request.auth.token.email == 'shambhukumarsingh682@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      )) || (
+        isSignedIn() && request.auth.token.phone_number == '+919263078543'
+      );
+    }
+
+    function matchesUserContact(contact) {
+      return (request.auth.token.email != null && contact == request.auth.token.email) ||
+        (request.auth.token.email == null && request.auth.token.phone_number != null && contact == request.auth.token.phone_number);
+    }
+
+    // Validation Blueprint: LocationCheckin
+    function isValidLocationCheckin(data, docUserId) {
+      return data.keys().hasAll([
+        'userId',
+        'displayName',
+        'email',
+        'latitude',
+        'longitude',
+        'accuracy',
+        'label',
+        'city',
+        'state',
+        'country',
+        'displayNameFull',
+        'trackingStatus',
+        'devicePlatform',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId',
+        'displayName',
+        'email',
+        'latitude',
+        'longitude',
+        'accuracy',
+        'label',
+        'city',
+        'state',
+        'country',
+        'displayNameFull',
+        'trackingStatus',
+        'devicePlatform',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.userId == docUserId &&
+      data.displayName is string && data.displayName.size() <= 120 &&
+      data.email is string && data.email.size() <= 200 &&
+      data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+      data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+      data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100000 &&
+      data.label is string && data.label.size() <= 160 &&
+      data.city is string && data.city.size() <= 100 &&
+      data.state is string && data.state.size() <= 100 &&
+      data.country is string && data.country.size() <= 100 &&
+      data.displayNameFull is string && data.displayNameFull.size() <= 300 &&
+      data.trackingStatus is string && data.trackingStatus.size() <= 20 &&
+      (data.trackingStatus == 'active' || data.trackingStatus == 'live_tracking' || data.trackingStatus == 'paused') &&
+      data.devicePlatform is string && data.devicePlatform.size() <= 80 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: LocationHistoryEntry
+    function isValidLocationHistoryEntry(data, parentUserId) {
+      return data.keys().hasAll([
+        'userId',
+        'latitude',
+        'longitude',
+        'accuracy',
+        'label',
+        'trackingStatus',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId',
+        'latitude',
+        'longitude',
+        'accuracy',
+        'label',
+        'trackingStatus',
+        'createdAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.userId == parentUserId &&
+      data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+      data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+      data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100000 &&
+      data.label is string && data.label.size() <= 160 &&
+      data.trackingStatus is string && data.trackingStatus.size() <= 20 &&
+      (data.trackingStatus == 'active' || data.trackingStatus == 'live_tracking' || data.trackingStatus == 'paused') &&
+      data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: OwnerAppSettings
+    function isValidOwnerAppSettings(data) {
+      return data.keys().hasAll([
+        'allowLocationSync',
+        'requireLocationConsentBanner',
+        'ownerBannerMessage',
+        'updatedBy',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'allowLocationSync',
+        'requireLocationConsentBanner',
+        'ownerBannerMessage',
+        'updatedBy',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.allowLocationSync is bool &&
+      data.requireLocationConsentBanner is bool &&
+      data.ownerBannerMessage is string && data.ownerBannerMessage.size() <= 240 &&
+      isValidId(data.updatedBy) &&
+      data.updatedBy == request.auth.uid &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: AdminRecord
+    function isValidAdminRecord(data, adminId) {
+      return data.keys().hasAll(['userId', 'email', 'role', 'createdAt']) &&
+      data.keys().hasOnly(['userId', 'email', 'role', 'createdAt']) &&
+      isValidId(data.userId) &&
+      data.userId == adminId &&
+      data.email is string && data.email.size() > 3 && data.email.size() <= 200 &&
+      data.role is string && data.role.size() <= 20 &&
+      (data.role == 'owner' || data.role == 'admin') &&
+      data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: UserPrivateProfile
+    function isValidUserPrivateProfile(data, ownerUid) {
+      return data.keys().hasAll([
+        'userId',
+        'fullName',
+        'email',
+        'phoneNumber',
+        'bio',
+        'creatorTagline',
+        'preferredLanguage',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId',
+        'fullName',
+        'email',
+        'phoneNumber',
+        'bio',
+        'creatorTagline',
+        'preferredLanguage',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.userId == ownerUid &&
+      data.fullName is string && data.fullName.size() <= 120 &&
+      data.email is string && data.email.size() <= 200 &&
+      data.phoneNumber is string && data.phoneNumber.size() <= 40 &&
+      data.bio is string && data.bio.size() <= 300 &&
+      data.creatorTagline is string && data.creatorTagline.size() <= 140 &&
+      data.preferredLanguage is string && data.preferredLanguage.size() <= 20 &&
+      (data.preferredLanguage == 'auto' || data.preferredLanguage == 'english' || data.preferredLanguage == 'hinglish' || data.preferredLanguage == 'hindi') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: SavedDevice
+    function isValidSavedDevice(data, ownerUid, deviceId) {
+      return data.keys().hasAll([
+        'userId',
+        'deviceId',
+        'deviceLabel',
+        'platform',
+        'trusted',
+        'createdAt',
+        'lastSeenAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId',
+        'deviceId',
+        'deviceLabel',
+        'platform',
+        'trusted',
+        'createdAt',
+        'lastSeenAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.userId == ownerUid &&
+      isValidId(data.deviceId) &&
+      data.deviceId == deviceId &&
+      data.deviceLabel is string && data.deviceLabel.size() <= 120 &&
+      data.platform is string && data.platform.size() <= 80 &&
+      data.trusted is bool &&
+      data.createdAt is timestamp &&
+      data.lastSeenAt is timestamp;
+    }
+
+    // Validation Blueprint: PersonalMemoryItem
+    function isValidPersonalMemory(data, ownerUid) {
+      return data.keys().hasAll([
+        'userId',
+        'title',
+        'content',
+        'category',
+        'pinned',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId',
+        'title',
+        'content',
+        'category',
+        'pinned',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.userId == ownerUid &&
+      data.title is string && data.title.size() > 0 && data.title.size() <= 100 &&
+      data.content is string && data.content.size() > 0 && data.content.size() <= 600 &&
+      data.category is string && data.category.size() <= 30 &&
+      (data.category == 'profile' || data.category == 'preference' || data.category == 'goal' || data.category == 'note' || data.category == 'creator') &&
+      data.pinned is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: CloudChatSession
+    function isValidCloudChatSession(data, ownerUid, sessionId) {
+      return data.keys().hasAll([
+        'userId',
+        'sessionId',
+        'title',
+        'messageCount',
+        'messages',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId',
+        'sessionId',
+        'title',
+        'messageCount',
+        'messages',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.userId == ownerUid &&
+      isValidId(data.sessionId) &&
+      data.sessionId == sessionId &&
+      data.title is string && data.title.size() > 0 && data.title.size() <= 140 &&
+      data.messageCount is number && data.messageCount >= 0 && data.messageCount <= 100 &&
+      data.messages is list && data.messages.size() <= 100 &&
+      (data.messages.size() == 0 || data.messages[0] is map) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: DirectoryUser
+    function isValidDirectoryUser(data, docUserId) {
+      return data.keys().hasAll([
+        'userId',
+        'displayName',
+        'email',
+        'phoneNumber',
+        'authChannel',
+        'providerId',
+        'permissions',
+        'locationLabel',
+        'loginCount',
+        'visitCount',
+        'lastLoginDate',
+        'lastVisitDate',
+        'ownerNote',
+        'accountStatus',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId',
+        'displayName',
+        'email',
+        'phoneNumber',
+        'authChannel',
+        'providerId',
+        'permissions',
+        'locationLabel',
+        'loginCount',
+        'visitCount',
+        'lastLoginDate',
+        'lastVisitDate',
+        'ownerNote',
+        'accountStatus',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.userId == docUserId &&
+      data.displayName is string && data.displayName.size() <= 120 &&
+      data.email is string && data.email.size() <= 200 &&
+      data.phoneNumber is string && data.phoneNumber.size() <= 40 &&
+      data.authChannel is string && (data.authChannel == 'gmail' || data.authChannel == 'username' || data.authChannel == 'phone') &&
+      data.providerId is string && data.providerId.size() <= 60 &&
+      data.permissions is map &&
+      data.permissions.keys().hasOnly(['location', 'microphone', 'notifications', 'camera']) &&
+      data.locationLabel is string && data.locationLabel.size() <= 160 &&
+      data.loginCount is number && data.loginCount >= 0 && data.loginCount <= 1000000 &&
+      data.visitCount is number && data.visitCount >= 0 && data.visitCount <= 1000000 &&
+      data.lastLoginDate is string && data.lastLoginDate.size() <= 20 &&
+      data.lastVisitDate is string && data.lastVisitDate.size() <= 20 &&
+      data.ownerNote is string && data.ownerNote.size() <= 400 &&
+      data.accountStatus is string &&
+      (data.accountStatus == 'active' || data.accountStatus == 'flagged' || data.accountStatus == 'suspended') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: PublicSearchHistoryEntry
+    function isValidSearchHistoryEntry(data, docEntryId) {
+      return data.keys().hasAll([
+        'entryId',
+        'userId',
+        'displayName',
+        'contact',
+        'authChannel',
+        'query',
+        'source',
+        'dateKey',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'entryId',
+        'userId',
+        'displayName',
+        'contact',
+        'authChannel',
+        'query',
+        'source',
+        'dateKey',
+        'createdAt'
+      ]) &&
+      isValidId(data.entryId) &&
+      data.entryId == docEntryId &&
+      isValidId(data.userId) &&
+      data.displayName is string && data.displayName.size() <= 120 &&
+      data.contact is string && data.contact.size() <= 200 &&
+      data.authChannel is string && (data.authChannel == 'gmail' || data.authChannel == 'username' || data.authChannel == 'phone' || data.authChannel == 'guest') &&
+      data.query is string && data.query.size() > 0 && data.query.size() <= 500 &&
+      data.source is string && (data.source == 'aichat' || data.source == 'search' || data.source == 'voice' || data.source == 'youtube' || data.source == 'browser') &&
+      data.dateKey is string && data.dateKey.size() <= 20 &&
+      data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: VisitLogEntry
+    function isValidVisitLogEntry(data, docVisitId) {
+      return data.keys().hasAll([
+        'visitId',
+        'userId',
+        'eventType',
+        'authChannel',
+        'dateKey',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'visitId',
+        'userId',
+        'eventType',
+        'authChannel',
+        'dateKey',
+        'createdAt'
+      ]) &&
+      isValidId(data.visitId) &&
+      data.visitId == docVisitId &&
+      isValidId(data.userId) &&
+      data.eventType is string && (data.eventType == 'visit' || data.eventType == 'login') &&
+      data.authChannel is string && (data.authChannel == 'gmail' || data.authChannel == 'username' || data.authChannel == 'phone' || data.authChannel == 'guest') &&
+      data.dateKey is string && data.dateKey.size() <= 20 &&
+      data.createdAt is timestamp;
+    }
+
+    // Collection: /locationCheckins/{userId}
+    match /locationCheckins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidLocationCheckin(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isOwner(userId) && matchesUserContact(incoming().email))
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidLocationCheckin(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            matchesUserContact(incoming().email) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'email',
+              'latitude',
+              'longitude',
+              'accuracy',
+              'label',
+              'city',
+              'state',
+              'country',
+              'displayNameFull',
+              'trackingStatus',
+              'devicePlatform',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Subcollection: /locationCheckins/{userId}/history/{entryId}
+      match /history/{entryId} {
+        allow get: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(entryId) &&
+          (isOwner(userId) || isAdmin());
+
+        allow list: if isSignedIn() &&
+          isValidId(userId) &&
+          (isAdmin() || isOwner(userId));
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(entryId) &&
+          isValidLocationHistoryEntry(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          (isOwner(userId) || isAdmin()) &&
+          exists(/databases/$(database)/documents/locationCheckins/$(userId));
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(entryId) &&
+          (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Collection: /users/{userId} (Strict User-Private Memory, Profile, Devices & Chat History)
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && docId == 'profile' && isOwner(userId);
+        allow list: if false;
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          docId == 'profile' &&
+          isOwner(userId) &&
+          isValidUserPrivateProfile(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          docId == 'profile' &&
+          isOwner(userId) &&
+          isValidUserPrivateProfile(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName',
+            'email',
+            'phoneNumber',
+            'bio',
+            'creatorTagline',
+            'preferredLanguage',
+            'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedUser() && isValidId(userId) && docId == 'profile' && isOwner(userId);
+      }
+
+      match /devices/{deviceId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(deviceId) && isOwner(userId);
+        allow list: if isSignedIn() && isValidId(userId) && isOwner(userId);
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(deviceId) &&
+          isOwner(userId) &&
+          isValidSavedDevice(incoming(), userId, deviceId) &&
+          incoming().createdAt == request.time &&
+          incoming().lastSeenAt == request.time;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(deviceId) &&
+          isOwner(userId) &&
+          isValidSavedDevice(incoming(), userId, deviceId) &&
+          incoming().userId == existing().userId &&
+          incoming().deviceId == existing().deviceId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().lastSeenAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'deviceLabel',
+            'platform',
+            'trusted',
+            'lastSeenAt'
+          ]);
+
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(deviceId) && isOwner(userId);
+      }
+
+      match /memories/{memoryId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(memoryId) && isOwner(userId);
+        allow list: if isSignedIn() && isValidId(userId) && isOwner(userId);
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(memoryId) &&
+          isOwner(userId) &&
+          isValidPersonalMemory(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(memoryId) &&
+          isOwner(userId) &&
+          isValidPersonalMemory(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'content',
+            'category',
+            'pinned',
+            'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(memoryId) && isOwner(userId);
+      }
+
+      match /chatSessions/{sessionId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isSignedIn() && isValidId(userId) && isOwner(userId);
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(sessionId) &&
+          isOwner(userId) &&
+          isValidCloudChatSession(incoming(), userId, sessionId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(sessionId) &&
+          isOwner(userId) &&
+          isValidCloudChatSession(incoming(), userId, sessionId) &&
+          incoming().userId == existing().userId &&
+          incoming().sessionId == existing().sessionId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'messageCount',
+            'messages',
+            'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+      }
+    }
+
+    // Collection: /appSettings/{settingId}
+    match /appSettings/{settingId} {
+      allow get: if isSignedIn() && settingId == 'ownerConfig';
+      allow list: if false;
+
+      allow create: if isAdmin() &&
+        settingId == 'ownerConfig' &&
+        isValidOwnerAppSettings(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        settingId == 'ownerConfig' &&
+        isValidOwnerAppSettings(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'allowLocationSync',
+          'requireLocationConsentBanner',
+          'ownerBannerMessage',
+          'updatedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && settingId == 'ownerConfig';
+    }
+
+    // Collection: /admins/{adminId}
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(adminId) &&
+        isValidAdminRecord(incoming(), adminId) &&
+        incoming().createdAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(adminId) &&
+        isValidAdminRecord(incoming(), adminId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']);
+
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    // Collection: /directoryUsers/{userId} (Owner View Gmail & Phone User Files + Permissions)
+    match /directoryUsers/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidDirectoryUser(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().ownerNote == '' &&
+            incoming().accountStatus == 'active'
+          )
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidDirectoryUser(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().ownerNote == existing().ownerNote &&
+            incoming().accountStatus == existing().accountStatus &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'email',
+              'phoneNumber',
+              'authChannel',
+              'providerId',
+              'permissions',
+              'locationLabel',
+              'loginCount',
+              'visitCount',
+              'lastLoginDate',
+              'lastVisitDate',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Collection: /searchHistory/{entryId} (Owner View Search & Query History)
+    match /searchHistory/{entryId} {
+      allow get: if isAdmin() || (isSignedIn() && isValidId(entryId) && resource.data.userId == request.auth.uid);
+      allow list: if isAdmin();
+
+      allow create: if isValidId(entryId) &&
+        isValidSearchHistoryEntry(incoming(), entryId) &&
+        incoming().createdAt == request.time &&
+        (
+          (
+            isVerifiedUser() &&
+            incoming().userId == request.auth.uid &&
+            incoming().authChannel != 'guest'
+          ) ||
+          (
+            incoming().authChannel == 'guest' &&
+            isValidGuestId(incoming().userId) &&
+            incoming().contact == 'Guest Mode' &&
+            (incoming().displayName == 'Guest Visitor' || incoming().displayName.matches('^Guest #[A-Z0-9]{4,8}$')) &&
+            isValidDateKey(incoming().dateKey)
+          )
+        );
+
+      allow update: if isAdmin() &&
+        isValidId(entryId) &&
+        isValidSearchHistoryEntry(incoming(), entryId) &&
+        incoming().entryId == existing().entryId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt;
+
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    // Collection: /visitLogs/{visitId} (Owner View Visit & Login Counters)
+    match /visitLogs/{visitId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(visitId) &&
+        isValidVisitLogEntry(incoming(), visitId) &&
+        incoming().createdAt == request.time &&
+        (
+          (
+            isVerifiedUser() &&
+            incoming().userId == request.auth.uid &&
+            incoming().authChannel != 'guest'
+          ) ||
+          (
+            incoming().authChannel == 'guest' &&
+            incoming().eventType == 'visit' &&
+            isValidGuestId(incoming().userId) &&
+            isValidDateKey(incoming().dateKey)
+          )
+        );
+
+      allow update: if false;
+
+      allow delete: if isAdmin() && isValidId(visitId);
+    }
+  }
+}

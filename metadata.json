@@ -1,0 +1,6 @@
+{
+  "name": "J.A.R.V.I.S. Command Core",
+  "description": "Futuristic voice assistant with Chrome OS Flex integrated suite, Windows ecosystem, real-time message/mail/text vocal notifications, smart home telemetry, Google Calendar, and satellite hubs.",
+  "requestFramePermissions": ["microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

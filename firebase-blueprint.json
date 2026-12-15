@@ -1,0 +1,654 @@
+{
+  "entities": {
+    "LocationCheckin": {
+      "title": "LocationCheckin",
+      "description": "Latest verified GPS location check-in shared by a signed-in user for Vayonex Owner View.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated user UID owning this location record."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200,
+          "format": "email",
+          "description": "User email address or verified phone identifier (PII, restricted to owner and admin)."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "GPS latitude between -90 and 90."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "GPS longitude between -180 and 180."
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "Reported GPS accuracy radius in meters."
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Human-readable city/state label."
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Resolved city or town name."
+        },
+        "state": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Resolved state or region name."
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Resolved country name."
+        },
+        "displayNameFull": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Full reverse-geocoded area summary."
+        },
+        "trackingStatus": {
+          "type": "string",
+          "enum": ["active", "live_tracking", "paused"],
+          "maxLength": 20,
+          "description": "Current location sharing status."
+        },
+        "devicePlatform": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Client platform summary."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest location update."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "latitude",
+        "longitude",
+        "accuracy",
+        "label",
+        "city",
+        "state",
+        "country",
+        "displayNameFull",
+        "trackingStatus",
+        "devicePlatform",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LocationHistoryEntry": {
+      "title": "LocationHistoryEntry",
+      "description": "Immutable historical GPS check-in snapshot under a user's location record.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent user UID."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "GPS latitude between -90 and 90."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "GPS longitude between -180 and 180."
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "GPS accuracy in meters."
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Resolved city/area label."
+        },
+        "trackingStatus": {
+          "type": "string",
+          "enum": ["active", "live_tracking", "paused"],
+          "maxLength": 20,
+          "description": "Tracking mode at time of snapshot."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of snapshot."
+        }
+      },
+      "required": [
+        "userId",
+        "latitude",
+        "longitude",
+        "accuracy",
+        "label",
+        "trackingStatus",
+        "createdAt"
+      ]
+    },
+    "OwnerAppSettings": {
+      "title": "OwnerAppSettings",
+      "description": "Owner-controlled global configuration and announcements for Vayonex.",
+      "type": "object",
+      "properties": {
+        "allowLocationSync": {
+          "type": "boolean",
+          "description": "Whether signed-in users can sync live location check-ins to the Owner View."
+        },
+        "requireLocationConsentBanner": {
+          "type": "boolean",
+          "description": "Whether users see a quick location opt-in prompt banner."
+        },
+        "ownerBannerMessage": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional broadcast message from the Owner to active users."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the Owner who last updated settings."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp."
+        }
+      },
+      "required": [
+        "allowLocationSync",
+        "requireLocationConsentBanner",
+        "ownerBannerMessage",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized Owner/Admin role document.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authorized admin."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200,
+          "format": "email",
+          "description": "Email of the authorized admin."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin"],
+          "maxLength": 20,
+          "description": "Administrative role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["userId", "email", "role", "createdAt"]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Private user account profile and creator settings synced across devices (passwords managed strictly by Firebase Auth).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "phoneNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "creatorTagline": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["auto", "english", "hinglish", "hindi"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "email",
+        "phoneNumber",
+        "bio",
+        "creatorTagline",
+        "preferredLanguage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedDevice": {
+      "title": "SavedDevice",
+      "description": "Remembered device record so returning users skip sign-in and go straight from the lamp cord into their workspace.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "platform": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "trusted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "deviceId",
+        "deviceLabel",
+        "platform",
+        "trusted",
+        "createdAt",
+        "lastSeenAt"
+      ]
+    },
+    "PersonalMemoryItem": {
+      "title": "PersonalMemoryItem",
+      "description": "Persistent personal memory fact or preference synced to Firestore and injected into Vayonex AI responses.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "category": {
+          "type": "string",
+          "enum": ["profile", "preference", "goal", "note", "creator"],
+          "maxLength": 30
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "content",
+        "category",
+        "pinned",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudChatSession": {
+      "title": "CloudChatSession",
+      "description": "Cloud-synced AI chat conversation history persisted across devices and reinstalls.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "messageCount": {
+          "type": "number"
+        },
+        "messages": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "sessionId",
+        "title",
+        "messageCount",
+        "messages",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DirectoryUser": {
+      "title": "DirectoryUser",
+      "description": "User account file segmented by Gmail/Email or Phone verification with granted browser permissions, login/visit stats, and Owner editable notes.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "phoneNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "authChannel": {
+          "type": "string",
+          "enum": ["gmail", "username", "phone"],
+          "maxLength": 16
+        },
+        "providerId": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "permissions": {
+          "type": "object"
+        },
+        "locationLabel": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "loginCount": {
+          "type": "number"
+        },
+        "visitCount": {
+          "type": "number"
+        },
+        "lastLoginDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "lastVisitDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "ownerNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["active", "flagged", "suspended"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "phoneNumber",
+        "authChannel",
+        "providerId",
+        "permissions",
+        "locationLabel",
+        "loginCount",
+        "visitCount",
+        "lastLoginDate",
+        "lastVisitDate",
+        "ownerNote",
+        "accountStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicSearchHistoryEntry": {
+      "title": "PublicSearchHistoryEntry",
+      "description": "Search or AI prompt query logged by a signed-in user for Owner View History inspection and editing.",
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "contact": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "authChannel": {
+          "type": "string",
+          "enum": ["gmail", "username", "phone", "guest"],
+          "maxLength": 16
+        },
+        "query": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "source": {
+          "type": "string",
+          "enum": ["aichat", "search", "voice", "youtube", "browser"],
+          "maxLength": 20
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "entryId",
+        "userId",
+        "displayName",
+        "contact",
+        "authChannel",
+        "query",
+        "source",
+        "dateKey",
+        "createdAt"
+      ]
+    },
+    "VisitLogEntry": {
+      "title": "VisitLogEntry",
+      "description": "Session visit or login telemetry event used to compute Total/Today Visits and Total/Today Logins in Owner View.",
+      "type": "object",
+      "properties": {
+        "visitId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["visit", "login"],
+          "maxLength": 16
+        },
+        "authChannel": {
+          "type": "string",
+          "enum": ["gmail", "username", "phone", "guest"],
+          "maxLength": 16
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "visitId",
+        "userId",
+        "eventType",
+        "authChannel",
+        "dateKey",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/locationCheckins/{userId}": {
+      "schema": { "$ref": "#/entities/LocationCheckin" },
+      "description": "Live user GPS location check-in keyed by userId. Readable by the owning user or the verified Owner/Admin."
+    },
+    "/locationCheckins/{userId}/history/{entryId}": {
+      "schema": { "$ref": "#/entities/LocationHistoryEntry" },
+      "description": "Historical GPS check-in log entries under a user's location document."
+    },
+    "/appSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/OwnerAppSettings" },
+      "description": "Owner-managed global configuration (ownerConfig doc). Writable only by Owner/Admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted Owner/Admin role registry. Writable only by verified Owner/Admin."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Private user profile and creator metadata (docId = profile). Isolated strictly to the owning user."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/SavedDevice" },
+      "description": "Remembered trusted devices belonging to the user."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/PersonalMemoryItem" },
+      "description": "Persistent personal memory items belonging strictly to the user."
+    },
+    "/users/{userId}/chatSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/CloudChatSession" },
+      "description": "Persistent AI chat conversations synced across devices for the user."
+    },
+    "/directoryUsers/{userId}": {
+      "schema": { "$ref": "#/entities/DirectoryUser" },
+      "description": "Owner View Gmail & Phone user directory records with granted permissions and login/visit counters."
+    },
+    "/searchHistory/{entryId}": {
+      "schema": { "$ref": "#/entities/PublicSearchHistoryEntry" },
+      "description": "User search and AI prompt history viewable, editable, and removable exclusively by the Owner."
+    },
+    "/visitLogs/{visitId}": {
+      "schema": { "$ref": "#/entities/VisitLogEntry" },
+      "description": "Visit and login event log powering Owner View Total/Today metrics."
+    }
+  }
+}
